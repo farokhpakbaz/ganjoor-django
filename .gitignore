@@ -16,7 +16,6 @@ staticfiles/
 
 # Log files
 logs/
-*.log
 debug.log
 error.log
 
