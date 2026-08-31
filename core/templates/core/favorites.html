@@ -1,16 +1,27 @@
 {% extends "core/base.html" %}
-{% block title %}Favorites{% endblock %}
+{% load i18n %}
+{% block title %}{% trans "Favorites" %} | {% trans "Ganjoor" %}{% endblock %}
+
 {% block content %}
-    <h1>My Favorite Poems</h1>
+  <div class="site-shell detail-page">
+    <header class="page-hero">
+      <p class="eyebrow"><span></span>{% trans "Your library" %}</p>
+      <h1>{% trans "Saved verses" %}</h1>
+      <p>{% trans "A personal collection of the lines you want to return to." %}</p>
+    </header>
+
     {% if favorites %}
-        <ul class="list-group">
-            {% for fav in favorites %}
-                <li class="list-group-item">
-                    <a href="{% url 'core:poem_detail' fav.poem.pk %}">{{ fav.poem.title }}</a>
-                </li>
-            {% endfor %}
-        </ul>
+      <div class="favorite-grid">
+        {% for favorite in favorites %}
+          <a class="favorite-card" href="{% url 'core:poem_detail' favorite.poem.pk %}">
+            <blockquote>{{ favorite.verse.text }}</blockquote>
+            <span>{{ favorite.poem.title }} · {{ favorite.poem.category.poet.name }}</span>
+            <small>{{ favorite.created_at|date:"Y/m/d" }}</small>
+          </a>
+        {% endfor %}
+      </div>
     {% else %}
-        <p>You have no favorites yet.</p>
+      <div class="empty-state"><span aria-hidden="true">♡</span><h3>{% trans "Your saved collection is empty" %}</h3><p>{% trans "Favorite a verse to keep it close for later." %}</p><a class="primary-button" href="{% url 'core:home' %}">{% trans "Explore poets" %}</a></div>
     {% endif %}
+  </div>
 {% endblock %}

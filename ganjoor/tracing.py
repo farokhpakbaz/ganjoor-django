@@ -22,6 +22,9 @@ from opentelemetry.instrumentation.django import DjangoInstrumentor
 from opentelemetry.instrumentation.logging import LoggingInstrumentor
 from opentelemetry import trace, metrics
 
+logger = logging.getLogger(__name__)
+_initialized = False
+
 
 def init_telemetry():
     """
@@ -32,12 +35,20 @@ def init_telemetry():
     - Metrics collection (request rates, response times, error rates)
     - Automatic instrumentation for all configured packages
     """
-    otlp_endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
+    global _initialized
+    if _initialized:
+        return
 
-    resource = Resource.create({
-        ResourceAttributes.SERVICE_NAME: "ganjoor-django",
-        ResourceAttributes.SERVICE_VERSION: "1.0.0",
-    })
+    otlp_endpoint = os.environ.get(
+        "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317"
+    )
+
+    resource = Resource.create(
+        {
+            ResourceAttributes.SERVICE_NAME: "ganjoor-django",
+            ResourceAttributes.SERVICE_VERSION: "1.0.0",
+        }
+    )
 
     # Initialize tracing
     span_exporter = OTLPSpanExporter(endpoint=otlp_endpoint)
@@ -60,7 +71,9 @@ def init_telemetry():
     DjangoInstrumentor().instrument(tracer_provider=tracer_provider)
 
     # Instrument logging to send logs to OpenTelemetry
-    LoggingInstrumentor().instrument(logger_provider=logger_provider, set_logging_format=False)
+    LoggingInstrumentor().instrument(
+        logger_provider=logger_provider, set_logging_format=False
+    )
 
     # Configure Python logging with structured output
     root_logger = logging.getLogger()
@@ -68,11 +81,12 @@ def init_telemetry():
         console_handler = logging.StreamHandler()
         console_handler.setLevel(logging.INFO)
         formatter = logging.Formatter(
-            '[%(levelname)s] %(asctime)s %(name)s - %(message)s',
-            datefmt='%Y-%m-%d %H:%M:%S'
+            "[%(levelname)s] %(asctime)s %(name)s - %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
         )
         console_handler.setFormatter(formatter)
         root_logger.addHandler(console_handler)
         root_logger.setLevel(logging.INFO)
 
-    print("✅ OpenTelemetry initialized: traces, metrics, and logs enabled")
+    _initialized = True
+    logger.info("OpenTelemetry traces, metrics, and logs initialized")

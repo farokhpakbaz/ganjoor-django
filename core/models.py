@@ -1,4 +1,5 @@
-from django.contrib.auth.models import User
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -75,6 +76,31 @@ class GanjoorCategory(models.Model):
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        super().clean()
+        if not self.parent_id:
+            return
+        if self.pk and self.parent_id == self.pk:
+            raise ValidationError({"parent": _("A category cannot be its own parent.")})
+        if self.parent.poet_id != self.poet_id:
+            raise ValidationError(
+                {
+                    "parent": _(
+                        "Parent and child categories must belong to the same poet."
+                    )
+                }
+            )
+
+        current = self.parent
+        visited = set()
+        while current:
+            if current.pk in visited or (self.pk and current.pk == self.pk):
+                raise ValidationError(
+                    {"parent": _("Category relationships cannot form a cycle.")}
+                )
+            visited.add(current.pk)
+            current = current.parent
 
 
 # -------------------
@@ -167,7 +193,7 @@ class GanjoorVerse(models.Model):
 # -------------------
 class GanjoorFavorite(models.Model):
     user = models.ForeignKey(
-        User,
+        settings.AUTH_USER_MODEL,
         related_name="ganjoor_favorites",
         on_delete=models.CASCADE,
         db_index=True,
@@ -263,7 +289,7 @@ class GanjoorAudioSync(models.Model):
 # -------------------
 class UserSetting(models.Model):
     user = models.OneToOneField(
-        User,
+        settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="ganjoor_settings",
         verbose_name=_("User"),

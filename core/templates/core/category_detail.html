@@ -1,43 +1,55 @@
 {% extends "core/base.html" %}
-{% block title %}{{ category.title }} - گنجور{% endblock %}
+{% load i18n %}
+{% block title %}{{ category.title }} | {% trans "Ganjoor" %}{% endblock %}
+
 {% block content %}
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
-            <li class="breadcrumb-item"><a href="{% url 'core:poet_detail' category.poet.pk %}">{{ category.poet.name }}</a></li>
-            {% for crumb in breadcrumbs %}
-                <li class="breadcrumb-item {% if forloop.last %}active{% endif %}" {% if forloop.last %}aria-current="page"{% endif %}>
-                    {% if not forloop.last %}
-                        <a href="{% url 'core:category_detail' crumb.pk %}">{{ crumb.title }}</a>
-                    {% else %}
-                        {{ crumb.title }}
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ol>
+  <div class="site-shell detail-page">
+    <nav class="breadcrumbs" aria-label="{% trans 'Breadcrumb' %}">
+      <a href="{% url 'core:home' %}">{% trans "Home" %}</a><span>／</span>
+      <a href="{% url 'core:poet_detail' category.poet.pk %}">{{ category.poet.name }}</a>
+      {% for crumb in breadcrumbs %}<span>／</span>{% if not forloop.last %}<a href="{% url 'core:category_detail' crumb.pk %}">{{ crumb.title }}</a>{% else %}<span aria-current="page">{{ crumb.title }}</span>{% endif %}{% endfor %}
     </nav>
 
-    <h1>{{ category.title }}</h1>
+    <header class="page-hero page-hero--centered">
+      <p class="eyebrow"><span></span>{{ category.poet.name }}</p>
+      <h1>{{ category.title }}</h1>
+      <p>{% blocktrans count count=page_obj.paginator.count %}{{ count }} poem in this collection{% plural %}{{ count }} poems in this collection{% endblocktrans %}</p>
+    </header>
 
     {% if subcategories %}
-        <h4>زیرمجموعه‌ها</h4>
-        <div class="list-group mb-3">
-            {% for subcat in subcategories %}
-                <a href="{% url 'core:category_detail' subcat.pk %}" class="list-group-item list-group-item-action">
-                    {{ subcat.title }}
-                </a>
-            {% endfor %}
+      <section class="content-section">
+        <header class="section-heading section-heading--compact"><div><h2>{% trans "Subcollections" %}</h2></div></header>
+        <div class="collection-grid">
+          {% for subcat in subcategories %}
+            <a class="collection-card" href="{% url 'core:category_detail' subcat.pk %}">
+              <span><small>{% trans "Subcollection" %}</small><strong>{{ subcat.title }}</strong></span>
+              <span>{% blocktrans count count=subcat.poems_count %}{{ count }} poem{% plural %}{{ count }} poems{% endblocktrans %} · ←</span>
+            </a>
+          {% endfor %}
         </div>
+      </section>
     {% endif %}
 
-    <h4>اشعار این مجموعه</h4>
-    <div class="list-group">
-        {% for poem in all_poems %}
-            <a href="{% url 'core:poem_detail' poem.pk %}" class="list-group-item list-group-item-action">
-                {{ poem.title }}
+    <section class="content-section">
+      <header class="section-heading section-heading--compact"><div><h2>{% trans "Poems in this collection" %}</h2></div></header>
+      {% if page_obj %}
+        <div class="work-list">
+          {% for poem in page_obj %}
+            <a class="work-row" href="{% url 'core:poem_detail' poem.pk %}">
+              <span class="work-row__number">{{ forloop.counter|stringformat:"02d" }}</span>
+              <span><strong>{{ poem.title }}</strong><small>{{ category.poet.name }}</small></span>
+              <span>{% blocktrans count count=poem.verses_count %}{{ count }} verse{% plural %}{{ count }} verses{% endblocktrans %}</span>
+              <span aria-hidden="true">←</span>
             </a>
-        {% empty %}
-            <div class="list-group-item">شعری در این مجموعه یافت نشد.</div>
-        {% endfor %}
-    </div>
+          {% endfor %}
+        </div>
+        {% include "core/_pagination.html" %}
+      {% else %}
+        <div class="empty-state empty-state--small">
+          <h3>{% trans "No direct poems in this collection" %}</h3>
+          {% if subcategories %}<p>{% trans "Choose a subcollection above to continue browsing." %}</p>{% endif %}
+        </div>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

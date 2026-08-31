@@ -6,7 +6,7 @@ with proper field definitions, validation, and nested representations.
 """
 
 from rest_framework import serializers
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
 from .models import (
@@ -18,8 +18,9 @@ from .models import (
     GanjoorPoemAudio,
     GanjoorAudioSync,
     UserSetting,
-    VersePosition,
 )
+
+User = get_user_model()
 
 
 # -------------------
@@ -47,8 +48,11 @@ class GanjoorPoetListSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "century", "image", "image_slug", "poems_count"]
         read_only_fields = ["id"]
 
-    def get_poems_count(self, obj):
+    def get_poems_count(self, obj) -> int:
         """Get total number of poems for this poet."""
+        annotated_count = getattr(obj, "poems_count", None)
+        if annotated_count is not None:
+            return annotated_count
         return GanjoorPoem.objects.filter(category__poet=obj).count()
 
 
@@ -76,12 +80,18 @@ class GanjoorPoetSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
-    def get_categories_count(self, obj):
+    def get_categories_count(self, obj) -> int:
         """Get total number of categories for this poet."""
+        annotated_count = getattr(obj, "categories_count", None)
+        if annotated_count is not None:
+            return annotated_count
         return obj.categories.count()
 
-    def get_poems_count(self, obj):
+    def get_poems_count(self, obj) -> int:
         """Get total number of poems for this poet."""
+        annotated_count = getattr(obj, "poems_count", None)
+        if annotated_count is not None:
+            return annotated_count
         return GanjoorPoem.objects.filter(category__poet=obj).count()
 
     def validate_name(self, value):
@@ -105,16 +115,31 @@ class GanjoorCategoryListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GanjoorCategory
-        fields = ["id", "title", "url", "poet", "poet_name", "parent", "parent_title", "poems_count"]
+        fields = [
+            "id",
+            "title",
+            "url",
+            "poet",
+            "poet_name",
+            "parent",
+            "parent_title",
+            "poems_count",
+        ]
         read_only_fields = ["id"]
 
-    def get_poems_count(self, obj):
+    def get_poems_count(self, obj) -> int:
         """Get total number of poems in this category and all subcategories."""
+        visited = set()
+
         def count_poems(category):
+            if category.pk in visited:
+                return 0
+            visited.add(category.pk)
             count = category.poems.count()
             for child in category.children.all():
                 count += count_poems(child)
             return count
+
         return count_poems(obj)
 
 
@@ -147,30 +172,38 @@ class GanjoorCategorySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
-    def get_children(self, obj):
+    def get_children(self, obj) -> list[dict]:
         """Get child categories."""
         children = obj.children.all()
         return GanjoorCategoryListSerializer(children, many=True).data
 
-    def get_poems(self, obj):
+    def get_poems(self, obj) -> list[dict]:
         """Get poems directly in this category."""
         poems = obj.poems.select_related("category__poet").order_by("title")
         return GanjoorPoemListSerializer(poems, many=True, context=self.context).data
 
-    def get_poems_count(self, obj):
+    def get_poems_count(self, obj) -> int:
         """Get total number of poems in this category and all subcategories."""
+        visited = set()
+
         def count_poems(category):
+            if category.pk in visited:
+                return 0
+            visited.add(category.pk)
             count = category.poems.count()
             for child in category.children.all():
                 count += count_poems(child)
             return count
+
         return count_poems(obj)
 
-    def get_breadcrumbs(self, obj):
+    def get_breadcrumbs(self, obj) -> list[dict]:
         """Get breadcrumb trail for this category."""
         breadcrumbs = []
         current = obj
-        while current:
+        visited = set()
+        while current and current.pk not in visited:
+            visited.add(current.pk)
             breadcrumbs.insert(0, {"id": current.id, "title": current.title})
             current = current.parent
         return breadcrumbs
@@ -180,6 +213,39 @@ class GanjoorCategorySerializer(serializers.ModelSerializer):
         if not value or not value.strip():
             raise serializers.ValidationError(_("Category title cannot be empty."))
         return value.strip()
+
+    def validate(self, data):
+        poet = data.get("poet", getattr(self.instance, "poet", None))
+        parent = data.get("parent", getattr(self.instance, "parent", None))
+        if not parent:
+            return data
+        if self.instance and parent.pk == self.instance.pk:
+            raise serializers.ValidationError(
+                {"parent": _("A category cannot be its own parent.")}
+            )
+        if poet and parent.poet_id != poet.pk:
+            raise serializers.ValidationError(
+                {
+                    "parent": _(
+                        "Parent and child categories must belong to the same poet."
+                    )
+                }
+            )
+
+        current = parent
+        visited = set()
+        while current and current.pk not in visited:
+            if self.instance and current.pk == self.instance.pk:
+                raise serializers.ValidationError(
+                    {"parent": _("Category relationships cannot form a cycle.")}
+                )
+            visited.add(current.pk)
+            current = current.parent
+        if current:
+            raise serializers.ValidationError(
+                {"parent": _("Category relationships cannot form a cycle.")}
+            )
+        return data
 
 
 # -------------------
@@ -246,8 +312,11 @@ class GanjoorPoemListSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
-    def get_verses_count(self, obj):
+    def get_verses_count(self, obj) -> int:
         """Get number of verses in this poem."""
+        annotated_count = getattr(obj, "verses_count", None)
+        if annotated_count is not None:
+            return annotated_count
         return obj.verses.count()
 
 
@@ -277,11 +346,14 @@ class GanjoorPoemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
-    def get_verses_count(self, obj):
+    def get_verses_count(self, obj) -> int:
         """Get number of verses in this poem."""
+        annotated_count = getattr(obj, "verses_count", None)
+        if annotated_count is not None:
+            return annotated_count
         return obj.verses.count()
 
-    def get_audios(self, obj):
+    def get_audios(self, obj) -> list[dict]:
         """Get audio files for this poem."""
         audios = obj.audios.filter(is_uploaded=True)
         return GanjoorPoemAudioSerializer(audios, many=True).data
@@ -322,17 +394,20 @@ class GanjoorFavoriteSerializer(serializers.ModelSerializer):
     def validate(self, data):
         """Validate favorite doesn't already exist."""
         user = self.context["request"].user
-        poem = data.get("poem")
-        verse = data.get("verse")
+        poem = data.get("poem", getattr(self.instance, "poem", None))
+        verse = data.get("verse", getattr(self.instance, "verse", None))
 
         # Check if verse belongs to poem
-        if verse.poem != poem:
+        if poem and verse and verse.poem_id != poem.pk:
             raise serializers.ValidationError(
                 _("This verse does not belong to this poem.")
             )
 
         # Check for duplicates
-        if GanjoorFavorite.objects.filter(user=user, poem=poem, verse=verse).exists():
+        duplicates = GanjoorFavorite.objects.filter(user=user, poem=poem, verse=verse)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if poem and verse and duplicates.exists():
             raise serializers.ValidationError(
                 _("This verse has already been added to favorites.")
             )
@@ -366,7 +441,7 @@ class GanjoorPoemAudioSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "file_checksum", "is_uploaded"]
 
-    def get_file_url(self, obj):
+    def get_file_url(self, obj) -> str | None:
         """Get absolute URL for audio file."""
         request = self.context.get("request")
         if obj.file and hasattr(obj.file, "url"):
@@ -403,7 +478,7 @@ class GanjoorAudioSyncSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
-    def get_verse_text(self, obj):
+    def get_verse_text(self, obj) -> str | None:
         """Get verse text for this sync point."""
         try:
             verse = obj.poem.verses.get(order=obj.verse_order)
@@ -427,18 +502,24 @@ class GanjoorAudioSyncSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         """Validate audio belongs to poem and verse exists."""
-        poem = data.get("poem")
-        audio = data.get("audio")
-        verse_order = data.get("verse_order")
+        poem = data.get("poem", getattr(self.instance, "poem", None))
+        audio = data.get("audio", getattr(self.instance, "audio", None))
+        verse_order = data.get(
+            "verse_order", getattr(self.instance, "verse_order", None)
+        )
 
         # Check if audio belongs to poem
-        if audio.poem != poem:
+        if poem and audio and audio.poem_id != poem.pk:
             raise serializers.ValidationError(
                 _("This audio file does not belong to this poem.")
             )
 
         # Check if verse exists in poem
-        if not poem.verses.filter(order=verse_order).exists():
+        if (
+            poem
+            and verse_order is not None
+            and not poem.verses.filter(order=verse_order).exists()
+        ):
             raise serializers.ValidationError(
                 _("A verse with this order does not exist in this poem.")
             )

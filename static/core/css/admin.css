@@ -1,0 +1,147 @@
+:root {
+  --primary: #1e574b;
+  --secondary: #173f37;
+  --accent: #f1e8d9;
+  --primary-fg: #fffdf8;
+  --header-color: #fffdf8;
+  --header-branding-color: #fffdf8;
+  --header-bg: #173f37;
+  --header-link-color: #f1e8d9;
+  --breadcrumbs-fg: #f1e8d9;
+  --breadcrumbs-link-fg: #fff;
+  --breadcrumbs-bg: #1e574b;
+  --link-fg: #1e574b;
+  --link-hover-color: #b47b3c;
+  --button-bg: #1e574b;
+  --button-hover-bg: #173f37;
+  --default-button-bg: #b47b3c;
+  --default-button-hover-bg: #966330;
+  --body-bg: #f6f2e9;
+  --body-fg: #18352f;
+  --hairline-color: #ded8cc;
+  --border-color: #d5cfc2;
+  --darkened-bg: #eee8dc;
+  --selected-bg: #e7dfd1;
+  --selected-row: #f4ecdf;
+}
+
+body {
+  font-family: Tahoma, Arial, sans-serif;
+}
+
+#header {
+  min-height: 66px;
+  padding: 10px 28px;
+  box-shadow: 0 2px 18px rgb(17 47 40 / 18%);
+}
+
+#branding { flex: 1; }
+
+.ganjoor-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ganjoor-admin-brand__mark {
+  width: 40px;
+  height: 40px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #173f37;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.ganjoor-admin-brand__mark::before {
+  position: absolute;
+  inset: 4px;
+  content: "";
+  background: #f1e8d9;
+  border-radius: 7px;
+  transform: rotate(45deg);
+}
+
+.ganjoor-admin-brand__mark span { position: relative; }
+
+.ganjoor-admin-brand #site-name { line-height: 1.1; }
+.ganjoor-admin-brand #site-name a { font-size: 20px; font-weight: 700; }
+.ganjoor-admin-brand > div > span { color: #b9cec8; font-size: 11px; }
+
+.ganjoor-admin-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ganjoor-admin-links a {
+  color: #dceae6;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.ganjoor-admin-links select {
+  min-height: 32px;
+  padding: 4px 10px;
+  color: #fff;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 5px;
+}
+
+div.breadcrumbs { padding: 12px 28px; }
+#content { padding: 28px; }
+
+.module,
+.inline-group,
+#changelist-filter,
+.submit-row {
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 5px 18px rgb(31 55 48 / 5%);
+}
+
+.module h2,
+.module caption,
+.inline-group h2 { padding: 10px 14px; }
+#changelist .actions { padding: 12px; border-radius: 7px; }
+#changelist-filter h2 { border-radius: 0; }
+
+.admin-avatar {
+  width: 38px;
+  height: 38px;
+  display: inline-grid;
+  place-items: center;
+  color: #9a662f;
+  background: #ead9bf;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.admin-avatar--image { object-fit: cover; }
+
+.admin-count {
+  min-width: 28px;
+  display: inline-block;
+  padding: 2px 8px;
+  color: #1e574b;
+  background: #e5eee9;
+  border-radius: 999px;
+  text-align: center;
+  text-decoration: none;
+}
+
+input[type="text"], input[type="password"], input[type="email"],
+input[type="url"], input[type="number"], textarea, select, .vTextField,
+.button, input[type="submit"], input[type="button"], .submit-row input, a.button {
+  border-radius: 5px;
+}
+
+@media (max-width: 767px) {
+  #header { padding: 10px 16px; }
+  .ganjoor-admin-brand > div > span, .ganjoor-admin-links a { display: none; }
+  #content { padding: 18px 14px; }
+}

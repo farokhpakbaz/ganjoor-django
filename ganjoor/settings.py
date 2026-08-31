@@ -15,6 +15,7 @@ import os
 import logging
 from datetime import timedelta
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Load environment variables from .env file
 load_dotenv()
@@ -29,12 +30,23 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY", "django-insecure-j*42tj6n=8w+^3@stbmk67b-bqbb0^sedy5-=13lsw9%b4l(s*"
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", "True") == "True"
+DEBUG = os.environ.get("DEBUG", "False").lower() in {"1", "true", "yes"}
+
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "django-insecure-development-only-key"
+    else:
+        raise ImproperlyConfigured("SECRET_KEY must be set when DEBUG is disabled.")
+elif not DEBUG and (
+    len(SECRET_KEY) < 50
+    or SECRET_KEY.startswith("django-insecure-")
+    or SECRET_KEY == "your-secret-key-here-change-this-in-production"
+):
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be a strong, non-placeholder value when DEBUG is disabled."
+    )
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
@@ -42,23 +54,25 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","
 # Application definition
 
 INSTALLED_APPS = [
+    # Keep the project app before Django admin so its admin template overrides
+    # (for example, admin/base_site.html) are discovered first.
+    "core",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "core",
-    'corsheaders',
+    "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
     "django_filters",
-    "mcp_server",
     "drf_spectacular",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",  # Language selection
     "django.middleware.common.CommonMiddleware",
@@ -66,8 +80,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    'corsheaders.middleware.CorsMiddleware',
-    'django.middleware.common.CommonMiddleware',
 ]
 
 ROOT_URLCONF = "ganjoor.urls"
@@ -95,17 +107,16 @@ WSGI_APPLICATION = "ganjoor.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+DB_ENGINE = os.environ.get("DB_ENGINE", "django.db.backends.postgresql")
 DATABASES = {
     "default": {
-        "ENGINE": os.environ.get("DB_ENGINE", "django.db.backends.postgresql"),
+        "ENGINE": DB_ENGINE,
         "NAME": os.environ.get("DB_NAME", "ganjoor"),
         "USER": os.environ.get("DB_USER", "ganjoor"),
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
         "PORT": os.environ.get("DB_PORT", "5432"),
-        "OPTIONS": {
-            "connect_timeout": 10,
-        },
+        "OPTIONS": {"connect_timeout": 10} if "postgresql" in DB_ENGINE else {},
         "CONN_MAX_AGE": 600,  # Keep connections alive for 10 minutes
     }
 }
@@ -165,7 +176,7 @@ LANGUAGE_COOKIE_NAME = "ganjoor_language"
 LANGUAGE_COOKIE_AGE = 365 * 24 * 60 * 60  # 1 year
 LANGUAGE_COOKIE_DOMAIN = None
 LANGUAGE_COOKIE_PATH = "/"
-LANGUAGE_COOKIE_SECURE = False  # Set to True in production with HTTPS
+LANGUAGE_COOKIE_SECURE = not DEBUG
 LANGUAGE_COOKIE_HTTPONLY = False
 LANGUAGE_COOKIE_SAMESITE = "Lax"
 
@@ -294,15 +305,6 @@ LOGGING = {
             "format": "[{levelname}] {message}",
             "style": "{",
         },
-        "json": {
-            "()": "pythonjsonlogger.jsonlogger.JsonFormatter",
-            "format": "%(asctime)s %(name)s %(levelname)s %(message)s",
-        }
-        if not DEBUG
-        else {
-            "format": "{levelname} {asctime} {module} {message}",
-            "style": "{",
-        },
     },
     "filters": {
         "require_debug_false": {
@@ -402,3 +404,4 @@ OTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get(
     "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317"
 )
 OTEL_SERVICE_NAME = os.environ.get("OTEL_SERVICE_NAME", "ganjoor-django")
+OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "True").lower() in {"1", "true", "yes"}

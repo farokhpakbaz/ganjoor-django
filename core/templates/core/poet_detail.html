@@ -1,35 +1,72 @@
 {% extends "core/base.html" %}
-{% block title %}{{ poet.name }} - گنجور{% endblock %}
+{% load static i18n %}
+{% block title %}{{ poet.name }} | {% trans "Ganjoor" %}{% endblock %}
+
 {% block content %}
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
-            <li class="breadcrumb-item active" aria-current="page">{{ poet.name }}</li>
-        </ol>
+  <div class="site-shell detail-page">
+    <nav class="breadcrumbs" aria-label="{% trans 'Breadcrumb' %}">
+      <a href="{% url 'core:home' %}">{% trans "Home" %}</a><span>／</span><span aria-current="page">{{ poet.name }}</span>
     </nav>
 
-    <h1>{{ poet.name }}</h1>
-    <p>{{ poet.description }}</p>
+    <section class="poet-profile">
+      <div class="poet-profile__portrait">
+        {% if poet.image %}
+          <img src="{{ poet.image.url }}" alt="{{ poet.name }}">
+        {% elif poet.image_slug %}
+          <img src="{% static 'core/images/poets/' %}{{ poet.image_slug }}.gif" alt="{{ poet.name }}">
+        {% else %}
+          <span>{{ poet.name|slice:":1" }}</span>
+        {% endif %}
+      </div>
+      <div class="poet-profile__copy">
+        <p class="eyebrow"><span></span>{{ poet.get_century_display }}</p>
+        <h1>{{ poet.name }}</h1>
+        {% if poet.description %}<p class="poet-profile__description">{{ poet.description|linebreaksbr }}</p>{% endif %}
+      </div>
+      <dl class="profile-stats">
+        <div><dt>{{ poet.categories_count }}</dt><dd>{% trans "Collections" %}</dd></div>
+        <div><dt>{{ poet.poems_count }}</dt><dd>{% trans "Poems" %}</dd></div>
+      </dl>
+    </section>
 
-    <h3>دسته‌بندی‌ها</h3>
-    <div class="list-group mb-3">
-        {% for category in categories %}
-            <a href="{% url 'core:category_detail' category.pk %}" class="list-group-item list-group-item-action">
-                {{ category.title }}
+    <section class="content-section">
+      <header class="section-heading section-heading--compact">
+        <div><p class="eyebrow"><span></span>{% trans "Works" %}</p><h2>{% trans "Collections" %}</h2></div>
+      </header>
+      {% if categories %}
+        <div class="collection-grid">
+          {% for category in categories %}
+            <a class="collection-card" href="{% url 'core:category_detail' category.pk %}">
+              <span><small>{% trans "Collection" %}</small><strong>{{ category.title }}</strong></span>
+              <span>{% blocktrans count count=category.poems_count %}{{ count }} poem{% plural %}{{ count }} poems{% endblocktrans %} · ←</span>
             </a>
-        {% empty %}
-            <div class="list-group-item">دسته‌بندی‌ای یافت نشد.</div>
-        {% endfor %}
-    </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state empty-state--small"><p>{% trans "No collections are available for this poet yet." %}</p></div>
+      {% endif %}
+    </section>
 
-    <h3>تمام اشعار {{ poet.name }}</h3>
-    <div class="list-group">
-        {% for poem in poems %}
-            <a href="{% url 'core:poem_detail' poem.pk %}" class="list-group-item list-group-item-action">
-                {{ poem.title }}
+    <section class="content-section">
+      <header class="section-heading section-heading--compact">
+        <div><p class="eyebrow"><span></span>{% trans "Archive" %}</p><h2>{% blocktrans with poet_name=poet.name %}Poems by {{ poet_name }}{% endblocktrans %}</h2></div>
+        <p>{% blocktrans count count=page_obj.paginator.count %}{{ count }} poem{% plural %}{{ count }} poems{% endblocktrans %}</p>
+      </header>
+      {% if page_obj %}
+        <div class="work-list">
+          {% for poem in page_obj %}
+            <a class="work-row" href="{% url 'core:poem_detail' poem.pk %}">
+              <span class="work-row__number">{{ forloop.counter|stringformat:"02d" }}</span>
+              <span><strong>{{ poem.title }}</strong><small>{{ poem.category.title }}</small></span>
+              <span>{% blocktrans count count=poem.verses_count %}{{ count }} verse{% plural %}{{ count }} verses{% endblocktrans %}</span>
+              <span aria-hidden="true">←</span>
             </a>
-        {% empty %}
-            <div class="list-group-item">شعری یافت نشد.</div>
-        {% endfor %}
-    </div>
+          {% endfor %}
+        </div>
+        {% include "core/_pagination.html" %}
+      {% else %}
+        <div class="empty-state"><h3>{% trans "No poems have been added yet" %}</h3></div>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

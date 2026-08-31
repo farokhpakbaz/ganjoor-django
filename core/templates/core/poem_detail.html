@@ -1,45 +1,54 @@
 {% extends "core/base.html" %}
-{% block title %}{{ poem.title }} - گنجور{% endblock %}
-{% block content %}
+{% load i18n %}
+{% block title %}{{ poem.title }} | {{ poem.category.poet.name }}{% endblock %}
 
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
-            <li class="breadcrumb-item">
-                <a href="{% url 'core:poet_detail' poem.category.poet.pk %}">
-                    {{ poem.category.poet.name }}
-                </a>
-            </li>
-            {% for crumb in breadcrumbs %}
-                <li class="breadcrumb-item">
-                    <a href="{% url 'core:category_detail' crumb.pk %}">{{ crumb.title }}</a>
-                </li>
-            {% endfor %}
-            <li class="breadcrumb-item active" aria-current="page">{{ poem.title }}</li>
-        </ol>
+{% block content %}
+  <div class="site-shell reading-page">
+    <nav class="breadcrumbs" aria-label="{% trans 'Breadcrumb' %}">
+      <a href="{% url 'core:home' %}">{% trans "Home" %}</a><span>／</span>
+      <a href="{% url 'core:poet_detail' poem.category.poet.pk %}">{{ poem.category.poet.name }}</a>
+      {% for crumb in breadcrumbs %}<span>／</span><a href="{% url 'core:category_detail' crumb.pk %}">{{ crumb.title }}</a>{% endfor %}
+      <span>／</span><span aria-current="page">{{ poem.title }}</span>
     </nav>
 
-    <div class="poem-container">
-        <h1 class="poem-title">{{ poem.title }}</h1>
-
-        <div class="poem-verse">
-            <!-- Classic 2-hemistich verses -->
-            <table class="table table-borderless w-auto mx-auto text-end">
-                <tbody>
-                {% for order, mesra in verses_map.items %}
-                    <tr>
-                        <td class="px-3">{{ mesra.0 }}</td>
-                        <td class="px-3">{{ mesra.1 }}</td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-
-            <!-- Single / centered / comment verses -->
-            {% for verse in single_verses %}
-                <div style="text-align:center; margin:1em 0;">{{ verse.text }}</div>
-            {% endfor %}
+    <article class="poem-reader">
+      <header class="poem-header">
+        <p class="eyebrow"><span></span>{{ poem.category.poet.name }}</p>
+        <h1>{{ poem.title }}</h1>
+        <p>{{ poem.category.title }} · {% blocktrans count count=verse_count %}{{ count }} verse{% plural %}{{ count }} verses{% endblocktrans %}</p>
+        <div class="reader-actions">
+          <button type="button" data-copy-poem data-copied-label="{% trans 'Copied' %}">{% trans "Copy poem" %}</button>
+          <button type="button" onclick="window.print()">{% trans "Print" %}</button>
+          {% if poem.url %}<a href="{{ poem.url }}" rel="noopener noreferrer">{% trans "Source" %}</a>{% endif %}
         </div>
-    </div>
+      </header>
 
+      {% if audios %}
+        <div class="audio-panel">
+          <span>{% trans "Listen" %}</span>
+          {% for audio in audios %}<audio controls preload="none" src="{{ audio.file.url }}">{% trans "Your browser does not support audio." %}</audio>{% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="poem-body">
+        {% for row in verse_rows %}
+          {% if row.kind == 'couplet' %}
+            <div class="couplet" data-order="{{ row.first.order }}">
+              <p>{{ row.first.text }}</p><span aria-hidden="true">◇</span><p>{{ row.second.text }}</p>
+            </div>
+          {% elif row.kind == 'paragraph' %}
+            <p class="prose-verse">{{ row.first.text }}</p>
+          {% elif row.kind == 'comment' %}
+            <p class="comment-verse">{{ row.first.text }}</p>
+          {% else %}
+            <p class="single-verse">{{ row.first.text }}</p>
+          {% endif %}
+        {% empty %}
+          <div class="empty-state"><h3>{% trans "The text of this poem is not available yet" %}</h3></div>
+        {% endfor %}
+      </div>
+
+      <footer class="poem-end"><span>✦</span>{% trans "End of poem" %}<span>✦</span></footer>
+    </article>
+  </div>
 {% endblock %}

@@ -1,0 +1,20 @@
+{% load i18n %}
+{% if page_obj.has_other_pages %}
+  <nav class="pagination" aria-label="{% trans 'Pagination' %}">
+    {% if page_obj.has_previous %}
+      <a href="?{% if query %}q={{ query|urlencode }}&{% endif %}{% if selected_century %}century={{ selected_century|urlencode }}&{% endif %}{% if selected_poet_id %}poet={{ selected_poet_id }}&{% endif %}page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
+    {% else %}
+      <span class="is-disabled">{% trans "Previous" %}</span>
+    {% endif %}
+
+    <span class="pagination__status">
+      {% blocktrans with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}
+    </span>
+
+    {% if page_obj.has_next %}
+      <a href="?{% if query %}q={{ query|urlencode }}&{% endif %}{% if selected_century %}century={{ selected_century|urlencode }}&{% endif %}{% if selected_poet_id %}poet={{ selected_poet_id }}&{% endif %}page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
+    {% else %}
+      <span class="is-disabled">{% trans "Next" %}</span>
+    {% endif %}
+  </nav>
+{% endif %}

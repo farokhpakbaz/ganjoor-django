@@ -8,11 +8,12 @@ and DRF ViewSets for the REST API.
 import logging
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render
-from django.db.models import Q, Prefetch, Count
-from django.core.cache import cache
+from django.db import transaction
+from django.db.models import Q, Count
+from django.http import JsonResponse
+from django.core.paginator import Paginator
 from django.views.decorators.cache import cache_page
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import get_language
 from rest_framework import permissions, viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -42,6 +43,7 @@ from .serializers import (
     GanjoorVerseSerializer,
     UserSettingSerializer,
 )
+from .permissions import IsStaffOrReadOnly
 
 logger = logging.getLogger(__name__)
 
@@ -50,45 +52,27 @@ logger = logging.getLogger(__name__)
 # Helper Functions
 # -------------------
 def get_breadcrumbs(category):
-    """
-    Return breadcrumbs safely even if parent category was deleted.
-
-    Args:
-        category: GanjoorCategory instance
-
-    Returns:
-        List of category objects representing the breadcrumb trail
-    """
+    """Return a cycle-safe category breadcrumb trail."""
     crumbs = []
     current = category
-    max_depth = 10  # Prevent infinite loops
-    depth = 0
+    visited = set()
 
-    while current and depth < max_depth:
+    while current and current.pk not in visited:
+        visited.add(current.pk)
         crumbs.insert(0, current)
         try:
             current = current.parent
         except GanjoorCategory.DoesNotExist:
+            # Imported archives can contain a dangling legacy parent reference.
+            # Keep the valid trail instead of failing the entire reading page.
             break
-        depth += 1
 
     return crumbs
 
 
-def get_all_poems(category):
-    """
-    Recursively collect all poems in category and subcategories.
-
-    Args:
-        category: GanjoorCategory instance
-
-    Returns:
-        List of GanjoorPoem objects
-    """
-    poems = list(category.poems.select_related("category__poet").all())
-    for subcat in category.children.all():
-        poems += get_all_poems(subcat)
-    return poems
+def health(request):
+    """Return a lightweight liveness response without querying the database."""
+    return JsonResponse({"status": "ok"})
 
 
 # -------------------
@@ -96,38 +80,41 @@ def get_all_poems(category):
 # -------------------
 @cache_page(60 * 15)  # Cache for 15 minutes
 def home(request):
-    """
-    Display the home page with poets grouped by century.
+    """Display a searchable, paginated poet catalogue."""
+    query = request.GET.get("q", "").strip()
+    selected_century = request.GET.get("century", "")
+    valid_centuries = dict(GanjoorPoet.CENTURY_CHOICES)
 
-    Args:
-        request: HTTP request object
+    poets = GanjoorPoet.objects.annotate(
+        poems_count=Count("categories__poems", distinct=True)
+    ).order_by("name")
+    if query:
+        poets = poets.filter(name__icontains=query)
+    if selected_century in valid_centuries:
+        poets = poets.filter(century=selected_century)
+    else:
+        selected_century = ""
 
-    Returns:
-        Rendered home page
-    """
-    poets_by_century = {}
-
-    for century, century_display in GanjoorPoet.CENTURY_CHOICES:
-        poets = GanjoorPoet.objects.filter(century=century).order_by("name")
-        if poets.exists():
-            poets_by_century[century] = {"display": century_display, "poets": poets}
-
-    return render(request, "core/home.html", {"poets_by_century": poets_by_century})
+    context = {
+        "page_obj": Paginator(poets, 24).get_page(request.GET.get("page")),
+        "query": query,
+        "selected_century": selected_century,
+        "century_choices": GanjoorPoet.CENTURY_CHOICES,
+        "poets_total": GanjoorPoet.objects.count(),
+        "poems_total": GanjoorPoem.objects.count(),
+    }
+    return render(request, "core/home.html", context)
 
 
 def poet_detail(request, pk):
-    """
-    Display poet detail page with categories and poems.
-
-    Args:
-        request: HTTP request object
-        pk: Primary key of the poet
-
-    Returns:
-        Rendered poet detail page
-    """
-    # Use select_related and prefetch_related for optimization
-    poet = get_object_or_404(GanjoorPoet, pk=pk)
+    """Display a poet with top-level collections and a paginated poem list."""
+    poet = get_object_or_404(
+        GanjoorPoet.objects.annotate(
+            categories_count=Count("categories", distinct=True),
+            poems_count=Count("categories__poems", distinct=True),
+        ),
+        pk=pk,
+    )
 
     # Get top-level categories with poem counts
     categories = (
@@ -137,40 +124,29 @@ def poet_detail(request, pk):
         .order_by("title")
     )
 
-    # Get all poems for this poet
     poems = (
         GanjoorPoem.objects.select_related("category__poet")
         .filter(category__poet=poet)
-        .order_by("title")[:50]  # Limit initial display
+        .annotate(verses_count=Count("verses"))
+        .order_by("title")
     )
 
     context = {
         "poet": poet,
         "categories": categories,
-        "poems": poems,
+        "page_obj": Paginator(poems, 30).get_page(request.GET.get("page")),
     }
 
     return render(request, "core/poet_detail.html", context)
 
 
 def category_detail(request, pk):
-    """
-    Display category detail page with poems and subcategories.
-
-    Args:
-        request: HTTP request object
-        pk: Primary key of the category
-
-    Returns:
-        Rendered category detail page
-    """
-    # Optimize query with select_related
+    """Display one collection, its child collections, and direct poems."""
     category = get_object_or_404(
         GanjoorCategory.objects.select_related("poet", "parent"), pk=pk
     )
 
-    # Get poems in this category
-    poems = category.poems.select_related("category__poet").order_by("title")
+    poems = category.poems.annotate(verses_count=Count("verses")).order_by("title")
 
     # Get subcategories with poem counts
     subcategories = category.children.annotate(poems_count=Count("poems")).order_by(
@@ -178,12 +154,10 @@ def category_detail(request, pk):
     )
 
     breadcrumbs = get_breadcrumbs(category)
-    all_poems = get_all_poems(category)
 
     context = {
         "category": category,
-        "poems": poems,
-        "all_poems": all_poems,
+        "page_obj": Paginator(poems, 30).get_page(request.GET.get("page")),
         "subcategories": subcategories,
         "breadcrumbs": breadcrumbs,
     }
@@ -192,46 +166,40 @@ def category_detail(request, pk):
 
 
 def poem_detail(request, pk):
-    """
-    Display poem detail page with verses.
-
-    Args:
-        request: HTTP request object
-        pk: Primary key of the poem
-
-    Returns:
-        Rendered poem detail page
-    """
-    # Fetch poem with category & poet to prevent N+1
+    """Display a poem in a reading-focused layout."""
     poem = get_object_or_404(
         GanjoorPoem.objects.select_related("category__poet"), pk=pk
     )
 
-    # Group verses by order and position
-    verses_qs = poem.verses.all().order_by("order", "position")
-    verses_map = {}  # classic two-hemistich
-    single_verses = []  # free, centered, comments, paragraphs
-
-    for v in verses_qs:
-        if v.position in (VersePosition.RIGHT, VersePosition.LEFT):
-            if v.order not in verses_map:
-                verses_map[v.order] = ["", ""]
-            if v.position == VersePosition.RIGHT:
-                verses_map[v.order][0] = v.text
-            else:
-                verses_map[v.order][1] = v.text
-        else:
-            single_verses.append(v)
+    verses = list(poem.verses.all().order_by("order", "position"))
+    verse_rows = []
+    index = 0
+    while index < len(verses):
+        verse = verses[index]
+        next_verse = verses[index + 1] if index + 1 < len(verses) else None
+        if (
+            verse.position == VersePosition.RIGHT
+            and next_verse
+            and next_verse.position == VersePosition.LEFT
+        ):
+            verse_rows.append({"kind": "couplet", "first": verse, "second": next_verse})
+            index += 2
+            continue
+        kind = {
+            VersePosition.COMMENT: "comment",
+            VersePosition.PARAGRAPH: "paragraph",
+        }.get(verse.position, "single")
+        verse_rows.append({"kind": kind, "first": verse})
+        index += 1
 
     breadcrumbs = get_breadcrumbs(poem.category)
 
-    # Get audio files for this poem
     audios = poem.audios.filter(is_uploaded=True)
 
     context = {
         "poem": poem,
-        "verses_map": verses_map,
-        "single_verses": single_verses,
+        "verse_rows": verse_rows,
+        "verse_count": len(verses),
         "breadcrumbs": breadcrumbs,
         "audios": audios,
     }
@@ -241,15 +209,7 @@ def poem_detail(request, pk):
 
 @login_required
 def favorites(request):
-    """
-    Display user's favorite poems and verses.
-
-    Args:
-        request: HTTP request object
-
-    Returns:
-        Rendered favorites page
-    """
+    """Display the signed-in user's saved verses."""
     favs = request.user.ganjoor_favorites.select_related(
         "poem__category__poet", "verse"
     ).order_by("-created_at")
@@ -258,44 +218,43 @@ def favorites(request):
 
 
 def search(request):
-    """
-    Search for poems by title or verse content.
-
-    Args:
-        request: HTTP request object with 'q' parameter
-
-    Returns:
-        Rendered search results page
-    """
+    """Search poem titles and verse text, optionally within one poet."""
     query = request.GET.get("q", "").strip()
     poet_id = request.GET.get("poet")
 
     poems = GanjoorPoem.objects.none()
 
+    selected_poet_id = None
+    if poet_id:
+        try:
+            selected_poet_id = int(poet_id)
+        except (ValueError, TypeError):
+            poet_id = None
+
     if query:
-        # Use select_related to avoid N+1 queries
         poems_qs = GanjoorPoem.objects.select_related("category__poet")
 
-        # Filter by poet if specified
-        if poet_id:
-            try:
-                poems_qs = poems_qs.filter(category__poet_id=int(poet_id))
-            except (ValueError, TypeError):
-                pass
+        if selected_poet_id is not None:
+            poems_qs = poems_qs.filter(category__poet_id=selected_poet_id)
 
-        # Search in title and verse text
-        poems = poems_qs.filter(
-            Q(title__icontains=query) | Q(verses__text__icontains=query)
-        ).distinct()[:100]  # Limit results
+        poems = (
+            poems_qs.filter(
+                Q(title__icontains=query) | Q(verses__text__icontains=query)
+            )
+            .annotate(verses_count=Count("verses", distinct=True))
+            .distinct()
+            .order_by("title")
+        )
 
-    # Get all poets for filter dropdown
     poets = GanjoorPoet.objects.all().order_by("name")
+    page_obj = Paginator(poems, 30).get_page(request.GET.get("page"))
 
     context = {
         "poems": poems,
+        "page_obj": page_obj,
         "query": query,
         "poets": poets,
-        "selected_poet_id": int(poet_id) if poet_id else None,
+        "selected_poet_id": selected_poet_id,
     }
 
     return render(request, "core/search_results.html", context)
@@ -311,8 +270,11 @@ class GanjoorPoetViewSet(viewsets.ModelViewSet):
     Provides CRUD operations for poets with filtering and search.
     """
 
-    queryset = GanjoorPoet.objects.all().order_by("name")
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    queryset = GanjoorPoet.objects.annotate(
+        categories_count=Count("categories", distinct=True),
+        poems_count=Count("categories__poems", distinct=True),
+    ).order_by("name")
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [
         DjangoFilterBackend,
         filters.SearchFilter,
@@ -371,7 +333,7 @@ class GanjoorCategoryViewSet(viewsets.ModelViewSet):
     """
 
     queryset = GanjoorCategory.objects.all().select_related("poet", "parent")
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [
         DjangoFilterBackend,
         filters.SearchFilter,
@@ -425,8 +387,12 @@ class GanjoorPoemViewSet(viewsets.ModelViewSet):
     Provides CRUD operations for poems with filtering and search.
     """
 
-    queryset = GanjoorPoem.objects.all().select_related("category__poet")
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    queryset = (
+        GanjoorPoem.objects.select_related("category__poet")
+        .annotate(verses_count=Count("verses", distinct=True))
+        .all()
+    )
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [
         DjangoFilterBackend,
         filters.SearchFilter,
@@ -439,7 +405,7 @@ class GanjoorPoemViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         """Return appropriate serializer based on action."""
-        if self.action == "list":
+        if self.action in {"list", "search"}:
             return GanjoorPoemListSerializer
         return GanjoorPoemSerializer
 
@@ -485,12 +451,26 @@ class GanjoorPoemViewSet(viewsets.ModelViewSet):
 
         # Filter by poet if specified
         if poet_id:
+            try:
+                poet_id = int(poet_id)
+            except (TypeError, ValueError):
+                return Response(
+                    {
+                        "error": "validation_error",
+                        "message": str(_("Poet ID must be an integer.")),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             queryset = queryset.filter(category__poet_id=poet_id)
 
         # Search in title and verses
-        queryset = queryset.filter(
-            Q(title__icontains=query) | Q(verses__text__icontains=query)
-        ).distinct()
+        queryset = (
+            queryset.filter(
+                Q(title__icontains=query) | Q(verses__text__icontains=query)
+            )
+            .distinct()
+            .order_by("title", "pk")
+        )
 
         # Apply pagination
         page = self.paginate_queryset(queryset)
@@ -511,7 +491,7 @@ class GanjoorVerseViewSet(viewsets.ModelViewSet):
 
     queryset = GanjoorVerse.objects.all().select_related("poem")
     serializer_class = GanjoorVerseSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [
         DjangoFilterBackend,
         filters.SearchFilter,
@@ -531,6 +511,7 @@ class GanjoorFavoriteViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = GanjoorFavoriteSerializer
+    queryset = GanjoorFavorite.objects.none()
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     filterset_fields = ["poem", "verse"]
@@ -539,6 +520,11 @@ class GanjoorFavoriteViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """Return only the current user's favorites."""
+        if (
+            getattr(self, "swagger_fake_view", False)
+            or not self.request.user.is_authenticated
+        ):
+            return GanjoorFavorite.objects.none()
         return GanjoorFavorite.objects.filter(user=self.request.user).select_related(
             "poem__category__poet", "verse"
         )
@@ -568,19 +554,21 @@ class GanjoorFavoriteViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            favorite = GanjoorFavorite.objects.get(
+        with transaction.atomic():
+            request.user.__class__.objects.select_for_update().get(pk=request.user.pk)
+            favorite = GanjoorFavorite.objects.filter(
                 user=request.user, poem_id=poem_id, verse_id=verse_id
-            )
-            favorite.delete()
-            return Response(
-                {
-                    "status": "removed",
-                    "message": str(_("Removed from favorites.")),
-                },
-                status=status.HTTP_200_OK,
-            )
-        except GanjoorFavorite.DoesNotExist:
+            ).first()
+            if favorite:
+                favorite.delete()
+                return Response(
+                    {
+                        "status": "removed",
+                        "message": str(_("Removed from favorites.")),
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
             serializer = self.get_serializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             self.perform_create(serializer)
@@ -603,7 +591,7 @@ class GanjoorPoemAudioViewSet(viewsets.ModelViewSet):
 
     queryset = GanjoorPoemAudio.objects.all().select_related("poem")
     serializer_class = GanjoorPoemAudioSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     filterset_fields = ["poem", "is_uploaded", "is_direct"]
     ordering_fields = ["id"]
@@ -619,7 +607,7 @@ class GanjoorAudioSyncViewSet(viewsets.ModelViewSet):
 
     queryset = GanjoorAudioSync.objects.all().select_related("poem", "audio")
     serializer_class = GanjoorAudioSyncSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     filterset_fields = ["poem", "audio"]
     ordering_fields = ["verse_order", "millisec"]
@@ -634,10 +622,16 @@ class UserSettingViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = UserSettingSerializer
+    queryset = UserSetting.objects.none()
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
         """Return only the current user's settings."""
+        if (
+            getattr(self, "swagger_fake_view", False)
+            or not self.request.user.is_authenticated
+        ):
+            return UserSetting.objects.none()
         return UserSetting.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):

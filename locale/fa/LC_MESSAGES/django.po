@@ -439,3 +439,289 @@ msgstr "نوامبر"
 
 msgid "December"
 msgstr "دسامبر"
+
+# Redesigned public experience
+msgid "Ganjoor | Persian poetry archive"
+msgstr "گنجور | گنجینهٔ شعر فارسی"
+
+msgid "Ganjoor | A home for Persian poetry"
+msgstr "گنجور | خانه‌ای برای شعر فارسی"
+
+msgid "Persian poetry archive"
+msgstr "گنجینهٔ شعر فارسی"
+
+msgid "Explore a living archive of Persian poetry."
+msgstr "گنجینهٔ زندهٔ شعر فارسی را ورق بزنید."
+
+msgid "Ganjoor home"
+msgstr "خانهٔ گنجور"
+
+msgid "Main navigation"
+msgstr "راهبری اصلی"
+
+msgid "Open menu"
+msgstr "بازکردن منو"
+
+msgid "Change theme"
+msgstr "تغییر پوسته"
+
+msgid "Language"
+msgstr "زبان"
+
+msgid "Admin"
+msgstr "مدیریت"
+
+msgid "Sign in"
+msgstr "ورود"
+
+msgid "Skip to content"
+msgstr "رفتن به محتوا"
+
+msgid "A quiet home for Persian poetry, from ancient voices to modern verse."
+msgstr "خانه‌ای آرام برای شعر فارسی؛ از صدای کهن تا شعر امروز."
+
+msgid "Persian poetry and literature"
+msgstr "شعر و ادب فارسی"
+
+msgid "A thousand years of verse,"
+msgstr "هزار سال سخن،"
+
+msgid "in one home"
+msgstr "در یک خانه"
+
+msgid "Walk through the works of Persian poets, from ancient stories to the voice of poetry today."
+msgstr "در آثار شاعران فارسی‌زبان، از روایت‌های کهن تا صدای شعر امروز، قدم بزنید."
+
+msgid "Explore poets"
+msgstr "دیدن شاعران"
+
+msgid "Search the archive"
+msgstr "جست‌وجو در گنجینه"
+
+msgid "Centuries"
+msgstr "سده‌ها"
+
+msgid "Ganjoor library"
+msgstr "کتابخانهٔ گنجور"
+
+msgid "Persian-language poets"
+msgstr "شاعران فارسی‌زبان"
+
+msgid "Find a poet by name or browse the archive by literary period."
+msgstr "شاعری را با نام بیابید یا گنجینه را بر پایهٔ دورهٔ ادبی مرور کنید."
+
+msgid "Poet name"
+msgstr "نام شاعر"
+
+msgid "Enter a poet name…"
+msgstr "نام شاعر را بنویسید…"
+
+msgid "Literary period"
+msgstr "دورهٔ ادبی"
+
+msgid "All periods"
+msgstr "همهٔ دوره‌ها"
+
+msgid "Apply"
+msgstr "اعمال"
+
+msgid "Clear"
+msgstr "پاک‌کردن"
+
+msgid "No poet matched your search"
+msgstr "شاعری با جست‌وجوی شما پیدا نشد"
+
+msgid "Try another spelling or clear the selected period."
+msgstr "املای دیگری را امتحان کنید یا دورهٔ انتخاب‌شده را پاک کنید."
+
+msgid "A verse by Rumi"
+msgstr "بیتی از مولانا"
+
+msgid "A living heritage"
+msgstr "میراثی زنده"
+
+msgid "Every verse is a window into Persian culture"
+msgstr "هر بیت، پنجره‌ای رو به فرهنگ ایران"
+
+msgid "Ganjoor makes Persian poetry easy to find, read, and carry with you—a living inheritance renewed by every reading."
+msgstr "گنجور یافتن، خواندن و همراه‌داشتن شعر فارسی را آسان می‌کند؛ میراثی زنده که با هر خوانش تازه می‌شود."
+
+msgid "Breadcrumb"
+msgstr "مسیر راهنما"
+
+msgid "Archive"
+msgstr "گنجینه"
+
+msgid "Works"
+msgstr "آثار"
+
+msgid "Collection"
+msgstr "مجموعه"
+
+msgid "Collections"
+msgstr "مجموعه‌ها"
+
+msgid "No collections are available for this poet yet."
+msgstr "هنوز مجموعه‌ای برای این شاعر ثبت نشده است."
+
+msgid "No poems have been added yet"
+msgstr "هنوز شعری افزوده نشده است"
+
+msgid "Subcollection"
+msgstr "زیرمجموعه"
+
+msgid "Subcollections"
+msgstr "زیرمجموعه‌ها"
+
+msgid "Poems in this collection"
+msgstr "شعرهای این مجموعه"
+
+msgid "No direct poems in this collection"
+msgstr "در این مجموعه شعر مستقیمی وجود ندارد"
+
+msgid "Choose a subcollection above to continue browsing."
+msgstr "برای ادامه، یکی از زیرمجموعه‌های بالا را انتخاب کنید."
+
+msgid "Source"
+msgstr "منبع"
+
+msgid "Listen"
+msgstr "شنیدن"
+
+msgid "Your browser does not support audio."
+msgstr "مرورگر شما پخش صوت را پشتیبانی نمی‌کند."
+
+msgid "Copy poem"
+msgstr "رونوشت شعر"
+
+msgid "Copied"
+msgstr "رونوشت شد"
+
+msgid "Print"
+msgstr "چاپ"
+
+msgid "The text of this poem is not available yet"
+msgstr "متن این شعر هنوز در دسترس نیست"
+
+msgid "End of poem"
+msgstr "پایان شعر"
+
+msgid "Search query"
+msgstr "عبارت جست‌وجو"
+
+msgid "A verse, poem title, or phrase…"
+msgstr "یک بیت، عنوان شعر یا عبارت…"
+
+msgid "All poets"
+msgstr "همهٔ شاعران"
+
+msgid "Find a remembered verse"
+msgstr "بیتی را که به یاد دارید پیدا کنید"
+
+msgid "Search poem titles and text, then narrow the results to one poet."
+msgstr "در عنوان و متن شعرها بگردید و نتیجه را به یک شاعر محدود کنید."
+
+msgid "Results"
+msgstr "نتایج"
+
+msgid "No matching poems found"
+msgstr "شعر هماهنگی پیدا نشد"
+
+msgid "Try fewer words or search without selecting a poet."
+msgstr "واژه‌های کمتری بنویسید یا بدون انتخاب شاعر جست‌وجو کنید."
+
+msgid "Try searching for a line you remember"
+msgstr "مصرعی را که به یاد دارید جست‌وجو کنید"
+
+msgid "Your library"
+msgstr "کتابخانهٔ شما"
+
+msgid "Saved verses"
+msgstr "بیت‌های ذخیره‌شده"
+
+msgid "A personal collection of the lines you want to return to."
+msgstr "مجموعه‌ای شخصی از بیت‌هایی که می‌خواهید دوباره به آن‌ها بازگردید."
+
+msgid "Your saved collection is empty"
+msgstr "مجموعهٔ ذخیره‌شدهٔ شما خالی است"
+
+msgid "Favorite a verse to keep it close for later."
+msgstr "بیتی را برگزینید تا برای بعد در دسترس بماند."
+
+msgid "Pagination"
+msgstr "صفحه‌بندی"
+
+# Redesigned administration
+msgid "Ganjoor administration"
+msgstr "مدیریت گنجور"
+
+msgid "Ganjoor admin"
+msgstr "مدیریت گنجور"
+
+msgid "Poetry collection overview"
+msgstr "نمای کلی گنجینهٔ شعر"
+
+msgid "Poetry collection administration"
+msgstr "مدیریت گنجینهٔ شعر"
+
+msgid "View site"
+msgstr "نمایش وبگاه"
+
+msgid "API docs"
+msgstr "مستندات API"
+
+msgid "Portrait"
+msgstr "پرتره"
+
+msgid "Subcategories"
+msgstr "زیردسته‌ها"
+
+msgid "Verses"
+msgstr "مصرع‌ها"
+
+msgid "Mark selected audio as uploaded"
+msgstr "نشانه‌گذاری صوت‌های انتخاب‌شده به‌عنوان بارگذاری‌شده"
+
+msgid "Mark selected audio as not uploaded"
+msgstr "نشانه‌گذاری صوت‌های انتخاب‌شده به‌عنوان بارگذاری‌نشده"
+
+msgid "Sync points"
+msgstr "نقاط همگام‌سازی"
+
+msgid "Time"
+msgstr "زمان"
+
+msgid "Visible controls"
+msgstr "کنترل‌های نمایان"
+
+# Counts and dynamic labels
+msgid "%(count)s poet found"
+msgid_plural "%(count)s poets found"
+msgstr[0] "%(count)s شاعر پیدا شد"
+msgstr[1] "%(count)s شاعر پیدا شد"
+
+msgid "%(count)s poem"
+msgid_plural "%(count)s poems"
+msgstr[0] "%(count)s شعر"
+msgstr[1] "%(count)s شعر"
+
+msgid "%(count)s verse"
+msgid_plural "%(count)s verses"
+msgstr[0] "%(count)s مصرع"
+msgstr[1] "%(count)s مصرع"
+
+msgid "%(count)s poem in this collection"
+msgid_plural "%(count)s poems in this collection"
+msgstr[0] "%(count)s شعر در این مجموعه"
+msgstr[1] "%(count)s شعر در این مجموعه"
+
+msgid "%(count)s result"
+msgid_plural "%(count)s results"
+msgstr[0] "%(count)s نتیجه"
+msgstr[1] "%(count)s نتیجه"
+
+msgid "Poems by %(poet_name)s"
+msgstr "اشعار %(poet_name)s"
+
+msgid "Page %(current)s of %(total)s"
+msgstr "صفحهٔ %(current)s از %(total)s"

@@ -1,15 +1,55 @@
 {% extends "core/base.html" %}
-{% block title %}نتایج جستجو برای "{{ query }}" - گنجور{% endblock %}
-{% block content %}
-    <h1>نتایج جستجو برای "{{ query }}"</h1>
+{% load i18n %}
+{% block title %}{% trans "Search" %} | {% trans "Ganjoor" %}{% endblock %}
 
-    <div class="list-group">
-        {% for poem in poems %}
-            <a href="{% url 'core:poem_detail' poem.pk %}" class="list-group-item list-group-item-action">
-                {{ poem.title }} ({{ poem.category.poet.name }})
-            </a>
-        {% empty %}
-            <div class="list-group-item">شعری یافت نشد.</div>
-        {% endfor %}
-    </div>
+{% block content %}
+  <div class="site-shell detail-page search-page">
+    <header class="page-hero page-hero--centered">
+      <p class="eyebrow"><span></span>{% trans "Search the archive" %}</p>
+      <h1>{% trans "Find a remembered verse" %}</h1>
+      <p>{% trans "Search poem titles and text, then narrow the results to one poet." %}</p>
+    </header>
+
+    <form class="search-panel" action="{% url 'core:search' %}" method="get">
+      <label class="search-control search-control--large">
+        <span class="search-control__icon" aria-hidden="true">⌕</span>
+        <span class="sr-only">{% trans "Search query" %}</span>
+        <input type="search" name="q" value="{{ query }}" placeholder="{% trans 'A verse, poem title, or phrase…' %}" autofocus>
+      </label>
+      <label class="select-control">
+        <span class="sr-only">{% trans "Poet" %}</span>
+        <select name="poet">
+          <option value="">{% trans "All poets" %}</option>
+          {% for poet in poets %}<option value="{{ poet.pk }}" {% if selected_poet_id == poet.pk %}selected{% endif %}>{{ poet.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="primary-button" type="submit">{% trans "Search" %}</button>
+    </form>
+
+    {% if query %}
+      <section class="content-section">
+        <header class="section-heading section-heading--compact">
+          <div><p class="eyebrow"><span></span>{% trans "Results" %}</p><h2>«{{ query }}»</h2></div>
+          <p>{% blocktrans count count=page_obj.paginator.count %}{{ count }} result{% plural %}{{ count }} results{% endblocktrans %}</p>
+        </header>
+        {% if page_obj %}
+          <div class="work-list">
+            {% for poem in page_obj %}
+              <a class="work-row" href="{% url 'core:poem_detail' poem.pk %}">
+                <span class="work-row__number">{{ forloop.counter|stringformat:"02d" }}</span>
+                <span><strong>{{ poem.title }}</strong><small>{{ poem.category.poet.name }} · {{ poem.category.title }}</small></span>
+                <span>{% blocktrans count count=poem.verses_count %}{{ count }} verse{% plural %}{{ count }} verses{% endblocktrans %}</span>
+                <span aria-hidden="true">←</span>
+              </a>
+            {% endfor %}
+          </div>
+          {% include "core/_pagination.html" %}
+        {% else %}
+          <div class="empty-state"><span aria-hidden="true">⌕</span><h3>{% trans "No matching poems found" %}</h3><p>{% trans "Try fewer words or search without selecting a poet." %}</p></div>
+        {% endif %}
+      </section>
+    {% else %}
+      <div class="search-suggestion"><span>“</span><p>بشنو از نی چون حکایت می‌کند</p><small>{% trans "Try searching for a line you remember" %}</small></div>
+    {% endif %}
+  </div>
 {% endblock %}

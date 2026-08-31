@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {% trans "Ganjoor admin" %}{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'core/css/admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+  <div class="ganjoor-admin-brand">
+    <span class="ganjoor-admin-brand__mark" aria-hidden="true"><span>گ</span></span>
+    <div>
+      <div id="site-name"><a href="{% url 'admin:index' %}">{% trans "Ganjoor" %}</a></div>
+      <span>{% trans "Poetry collection administration" %}</span>
+    </div>
+  </div>
+{% endblock %}
+
+{% block nav-global %}
+  <div class="ganjoor-admin-links">
+    <a href="{% url 'core:home' %}">{% trans "View site" %}</a>
+    <a href="{% url 'swagger-ui' %}">{% trans "API docs" %}</a>
+    <form action="{% url 'core:set_language' %}" method="post">
+      {% csrf_token %}
+      <input name="next" type="hidden" value="{{ request.get_full_path }}">
+      <select name="language" aria-label="{% trans 'Language' %}" onchange="this.form.submit()">
+        <option value="fa" {% if LANGUAGE_CODE == 'fa' %}selected{% endif %}>فارسی</option>
+        <option value="en" {% if LANGUAGE_CODE == 'en' %}selected{% endif %}>English</option>
+      </select>
+    </form>
+  </div>
+{% endblock %}
