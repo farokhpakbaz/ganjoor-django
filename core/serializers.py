@@ -329,6 +329,8 @@ class GanjoorPoemSerializer(serializers.ModelSerializer):
     verses = GanjoorVerseSerializer(many=True, read_only=True)
     verses_count = serializers.SerializerMethodField()
     audios = serializers.SerializerMethodField()
+    previous_poem = serializers.SerializerMethodField()
+    next_poem = serializers.SerializerMethodField()
 
     class Meta:
         model = GanjoorPoem
@@ -343,6 +345,8 @@ class GanjoorPoemSerializer(serializers.ModelSerializer):
             "verses",
             "verses_count",
             "audios",
+            "previous_poem",
+            "next_poem",
         ]
         read_only_fields = ["id"]
 
@@ -357,6 +361,32 @@ class GanjoorPoemSerializer(serializers.ModelSerializer):
         """Get audio files for this poem."""
         audios = obj.audios.filter(is_uploaded=True)
         return GanjoorPoemAudioSerializer(audios, many=True).data
+
+    @staticmethod
+    def _navigation_item(poem):
+        if poem is None:
+            return None
+        return {"id": poem.id, "title": poem.title}
+
+    def get_previous_poem(self, obj) -> dict | None:
+        """Return the preceding imported poem in the same collection."""
+        poem = (
+            GanjoorPoem.objects.filter(category_id=obj.category_id, id__lt=obj.id)
+            .order_by("-id")
+            .only("id", "title")
+            .first()
+        )
+        return self._navigation_item(poem)
+
+    def get_next_poem(self, obj) -> dict | None:
+        """Return the following imported poem in the same collection."""
+        poem = (
+            GanjoorPoem.objects.filter(category_id=obj.category_id, id__gt=obj.id)
+            .order_by("id")
+            .only("id", "title")
+            .first()
+        )
+        return self._navigation_item(poem)
 
     def validate_title(self, value):
         """Validate poem title is not empty."""

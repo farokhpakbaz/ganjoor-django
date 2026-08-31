@@ -256,3 +256,21 @@ class ApiSearchTests(CoreFixtureMixin, APITestCase):
         result = response.data["results"][0]
         self.assertIn("verses_count", result)
         self.assertNotIn("verses", result)
+
+
+class PoemNavigationApiTests(CoreFixtureMixin, APITestCase):
+    def setUp(self):
+        self.create_poetry_fixture()
+        self.middle_poem = GanjoorPoem.objects.create(
+            category=self.category, title="Second Poem", url="poem-2"
+        )
+        self.last_poem = GanjoorPoem.objects.create(
+            category=self.category, title="Third Poem", url="poem-3"
+        )
+
+    def test_detail_includes_adjacent_poems_from_the_same_collection(self):
+        response = self.client.get(f"/api/poems/{self.middle_poem.pk}/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["previous_poem"]["id"], self.poem.pk)
+        self.assertEqual(response.data["next_poem"]["id"], self.last_poem.pk)
