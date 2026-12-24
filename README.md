@@ -94,3 +94,11 @@ The production Docker image performs both steps automatically.
 ## Related project
 
 The standalone Next.js client lives in [farokhpakbaz/ganjoor-frontend](https://github.com/farokhpakbaz/ganjoor-frontend).
+
+### Domain rules and migration 0008
+
+- Web views (`core/views.py`) and API viewsets (`core/api_views.py`) share poem search through `GanjoorPoemQuerySet.search`. A verse match selects a poem without restricting its total verse count. Results sort by title, then primary key.
+- `GanjoorCategory.clean()` checks parent cycles and poet consistency. Call it explicitly when writing outside forms and serializers: direct saves and bulk updates bypass validation. CSV imports create categories first, then validate each parent link in file order. Invalid links are logged and skipped, leaving the previous parent (or no parent for new rows). For a cycle, the edge that would close it is rejected.
+- Favorites store only user and verse. The API still accepts `poem` with `verse` and supports `?poem=`. Moving a verse moves its favorites with it. ORM queries should use `verse__poem` instead of `poem`. A toggle is not safe to retry blindly.
+
+**Deployment:** Back up the database and stop old application workers before running `python manage.py migrate`. Migration `0008_normalize_favorites` stops if a favorite references a different poem than its verse. Review the reported IDs and correct the intended relationships before retrying; the migration does not choose or delete records. Start the new workers only after migration succeeds. To roll back, stop workers and run `python manage.py migrate core 0007` with the new code before restoring the old release. The reverse migration reconstructs poem IDs from current verses.

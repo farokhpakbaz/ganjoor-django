@@ -5,20 +5,22 @@ This module contains all DRF serializers for the core models,
 with proper field definitions, validation, and nested representations.
 """
 
-from rest_framework import serializers
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers
 
 from .models import (
-    GanjoorPoet,
-    GanjoorCategory,
-    GanjoorPoem,
-    GanjoorVerse,
-    GanjoorFavorite,
-    GanjoorPoemAudio,
     GanjoorAudioSync,
+    GanjoorCategory,
+    GanjoorFavorite,
+    GanjoorPoem,
+    GanjoorPoemAudio,
+    GanjoorPoet,
+    GanjoorVerse,
     UserSetting,
 )
+from .services import get_breadcrumbs
 
 User = get_user_model()
 
@@ -199,14 +201,7 @@ class GanjoorCategorySerializer(serializers.ModelSerializer):
 
     def get_breadcrumbs(self, obj) -> list[dict]:
         """Get breadcrumb trail for this category."""
-        breadcrumbs = []
-        current = obj
-        visited = set()
-        while current and current.pk not in visited:
-            visited.add(current.pk)
-            breadcrumbs.insert(0, {"id": current.id, "title": current.title})
-            current = current.parent
-        return breadcrumbs
+        return [{"id": item.pk, "title": item.title} for item in get_breadcrumbs(obj)]
 
     def validate_title(self, value):
         """Validate category title is not empty."""
@@ -215,36 +210,18 @@ class GanjoorCategorySerializer(serializers.ModelSerializer):
         return value.strip()
 
     def validate(self, data):
-        poet = data.get("poet", getattr(self.instance, "poet", None))
-        parent = data.get("parent", getattr(self.instance, "parent", None))
-        if not parent:
-            return data
-        if self.instance and parent.pk == self.instance.pk:
-            raise serializers.ValidationError(
-                {"parent": _("A category cannot be its own parent.")}
-            )
-        if poet and parent.poet_id != poet.pk:
-            raise serializers.ValidationError(
-                {
-                    "parent": _(
-                        "Parent and child categories must belong to the same poet."
-                    )
-                }
-            )
-
-        current = parent
-        visited = set()
-        while current and current.pk not in visited:
-            if self.instance and current.pk == self.instance.pk:
-                raise serializers.ValidationError(
-                    {"parent": _("Category relationships cannot form a cycle.")}
-                )
-            visited.add(current.pk)
-            current = current.parent
-        if current:
-            raise serializers.ValidationError(
-                {"parent": _("Category relationships cannot form a cycle.")}
-            )
+        candidate = GanjoorCategory(
+            pk=getattr(self.instance, "pk", None),
+            poet_id=getattr(self.instance, "poet_id", None),
+            parent_id=getattr(self.instance, "parent_id", None),
+        )
+        for field in ("poet", "parent"):
+            if field in data:
+                setattr(candidate, field, data[field])
+        try:
+            candidate.clean()
+        except ValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc
         return data
 
 
@@ -401,6 +378,7 @@ class GanjoorPoemSerializer(serializers.ModelSerializer):
 class GanjoorFavoriteSerializer(serializers.ModelSerializer):
     """Serializer for user favorites."""
 
+    poem = serializers.PrimaryKeyRelatedField(queryset=GanjoorPoem.objects.all())
     user_username = serializers.CharField(source="user.username", read_only=True)
     poem_title = serializers.CharField(source="poem.title", read_only=True)
     verse_text = serializers.CharField(source="verse.text", read_only=True)
@@ -424,20 +402,18 @@ class GanjoorFavoriteSerializer(serializers.ModelSerializer):
     def validate(self, data):
         """Validate favorite doesn't already exist."""
         user = self.context["request"].user
-        poem = data.get("poem", getattr(self.instance, "poem", None))
-        verse = data.get("verse", getattr(self.instance, "verse", None))
-
-        # Check if verse belongs to poem
-        if poem and verse and verse.poem_id != poem.pk:
+        poem = data.pop("poem", None)
+        verse = data.get("verse") or self.instance.verse
+        if poem and verse.poem_id != poem.pk:
             raise serializers.ValidationError(
                 _("This verse does not belong to this poem.")
             )
-
-        # Check for duplicates
-        duplicates = GanjoorFavorite.objects.filter(user=user, poem=poem, verse=verse)
+        if getattr(self.context.get("view"), "action", None) == "toggle":
+            return data
+        duplicates = GanjoorFavorite.objects.filter(user=user, verse=verse)
         if self.instance:
             duplicates = duplicates.exclude(pk=self.instance.pk)
-        if poem and verse and duplicates.exists():
+        if duplicates.exists():
             raise serializers.ValidationError(
                 _("This verse has already been added to favorites.")
             )

@@ -1,7 +1,16 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import GanjoorPoetViewSet, GanjoorCategoryViewSet, GanjoorPoemViewSet, GanjoorVerseViewSet, GanjoorFavoriteViewSet, GanjoorPoemAudioViewSet, GanjoorAudioSyncViewSet, UserSettingViewSet
+from .api_views import (
+    GanjoorAudioSyncViewSet,
+    GanjoorCategoryViewSet,
+    GanjoorFavoriteViewSet,
+    GanjoorPoemAudioViewSet,
+    GanjoorPoemViewSet,
+    GanjoorPoetViewSet,
+    GanjoorVerseViewSet,
+    UserSettingViewSet,
+)
 
 router = DefaultRouter()
 router.register(r"poets", GanjoorPoetViewSet)

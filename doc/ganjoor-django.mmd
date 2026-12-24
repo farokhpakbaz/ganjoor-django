@@ -8,7 +8,7 @@ subgraph group_public_web["Server-rendered website"]
 end
 
 subgraph group_rest_api["REST API"]
-  node_api_viewsets["DRF viewsets<br/>[views.py]"]
+  node_api_viewsets["DRF viewsets<br/>[api_views.py]"]
   node_api_routing["API URL routing<br/>[api_urls.py]"]
   node_serializers["API serializers<br/>[serializers.py]"]
   node_permissions["Staff permissions<br/>[permissions.py]"]
@@ -19,6 +19,7 @@ end
 
 subgraph group_data_admin["Data and administration"]
   node_poetry_models[("Poetry data models<br/>[models.py]")]
+  node_services["Breadcrumbs and favorite toggles<br/>[services.py]"]
   node_admin_interface["Django admin<br/>[admin.py]"]
   node_import_command["CSV import command<br/>[import_ganjoor.py]"]
 end
@@ -44,6 +45,10 @@ node_project_urls -->|"mounts token"| node_jwt_auth
 node_project_urls -->|"mounts schema"| node_openapi_docs
 node_web_routing -->|"dispatches to"| node_web_views
 node_api_routing -->|"dispatches to"| node_api_viewsets
+node_web_views --> node_services
+node_api_viewsets --> node_services
+node_serializers --> node_services
+node_services --> node_poetry_models
 node_web_views -->|"queries"| node_poetry_models
 node_web_views -->|"renders"| node_web_templates
 node_api_viewsets -->|"queries"| node_poetry_models
@@ -69,7 +74,7 @@ node_reader -.->|"uses favorites"| node_api_viewsets
 click node_web_views "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/views.py"
 click node_web_templates "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/templates/core/home.html"
 click node_web_routing "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/urls.py"
-click node_api_viewsets "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/views.py"
+click node_api_viewsets "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/api_views.py"
 click node_api_routing "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/api_urls.py"
 click node_serializers "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/serializers.py"
 click node_permissions "https://github.com/farokhpakbaz/ganjoor-django/blob/main/core/permissions.py"

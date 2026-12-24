@@ -7,6 +7,7 @@ into the database.
 
 import csv
 import logging
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from core.models import GanjoorPoet, GanjoorCategory, GanjoorPoem, GanjoorVerse
@@ -216,9 +217,17 @@ class Command(BaseCommand):
                         category = GanjoorCategory.objects.get(id=int(cat_id))
                         parent = GanjoorCategory.objects.get(id=int(parent_id))
                         category.parent = parent
+                        category.clean()
                         category.save(update_fields=["parent"])
                         parent_updates += 1
-                    except (GanjoorCategory.DoesNotExist, ValueError):
+                    except ValidationError as exc:
+                        logger.warning(
+                            "Skipping parent %s for category %s: %s",
+                            parent_id,
+                            cat_id,
+                            exc,
+                        )
+                    except (GanjoorCategory.DoesNotExist, ValueError, TypeError):
                         logger.warning(
                             f"Could not set parent {parent_id} for category {cat_id}"
                         )

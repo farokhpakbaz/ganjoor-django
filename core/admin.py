@@ -198,22 +198,16 @@ class GanjoorVerseAdmin(admin.ModelAdmin):
 @admin.register(GanjoorFavorite)
 class GanjoorFavoriteAdmin(admin.ModelAdmin):
     list_display = ("user", "poem", "poet_name", "verse_excerpt", "created_at")
-    list_filter = ("created_at", "poem__category__poet")
-    search_fields = ("user__username", "user__email", "poem__title", "verse__text")
-    autocomplete_fields = ("user", "poem", "verse")
-    list_select_related = (
-        "user",
-        "poem",
-        "poem__category",
-        "poem__category__poet",
-        "verse",
-    )
+    list_filter = ("created_at", "verse__poem__category__poet")
+    search_fields = ("user__username", "user__email", "verse__poem__title", "verse__text")
+    autocomplete_fields = ("user", "verse")
+    list_select_related = ("user", "verse__poem__category__poet")
     date_hierarchy = "created_at"
     readonly_fields = ("created_at",)
     ordering = ("-created_at",)
     list_per_page = 50
 
-    @admin.display(description=_("Poet"), ordering="poem__category__poet__name")
+    @admin.display(description=_("Poet"), ordering="verse__poem__category__poet__name")
     def poet_name(self, obj):
         return obj.poem.category.poet.name
 

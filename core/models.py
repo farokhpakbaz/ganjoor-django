@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 
 
@@ -79,11 +79,23 @@ class GanjoorCategory(models.Model):
 
     def clean(self):
         super().clean()
+        if (
+            self.pk
+            and self.poet_id
+            and self.children.exclude(poet_id=self.poet_id).exists()
+        ):
+            raise ValidationError(
+                {"poet": _("Child categories must belong to the same poet.")}
+            )
         if not self.parent_id:
             return
         if self.pk and self.parent_id == self.pk:
             raise ValidationError({"parent": _("A category cannot be its own parent.")})
-        if self.parent.poet_id != self.poet_id:
+        try:
+            parent = self.parent
+        except GanjoorCategory.DoesNotExist:
+            raise ValidationError({"parent": _("Parent category does not exist.")})
+        if parent.poet_id != self.poet_id:
             raise ValidationError(
                 {
                     "parent": _(
@@ -92,7 +104,7 @@ class GanjoorCategory(models.Model):
                 }
             )
 
-        current = self.parent
+        current = parent
         visited = set()
         while current:
             if current.pk in visited or (self.pk and current.pk == self.pk):
@@ -109,11 +121,15 @@ class GanjoorCategory(models.Model):
 class GanjoorPoemQuerySet(models.QuerySet):
     def search(self, query, poet_id=None):
         qs = self
-        if poet_id:
+        if poet_id is not None:
             qs = qs.filter(category__poet_id=poet_id)
-        return qs.filter(
-            Q(title__icontains=query) | Q(verses__text__icontains=query)
-        ).distinct()
+        # Keep the matching verses separate from the join used to count all verses.
+        matches = GanjoorVerse.objects.filter(
+            poem_id=OuterRef("pk"), text__icontains=query
+        )
+        return qs.filter(Q(title__icontains=query) | Exists(matches)).order_by(
+            "title", "pk"
+        )
 
 
 # -------------------
@@ -199,12 +215,11 @@ class GanjoorFavorite(models.Model):
         db_index=True,
         verbose_name=_("User"),
     )
-    poem = models.ForeignKey(
-        GanjoorPoem,
-        on_delete=models.CASCADE,
-        related_name="favorites",
-        verbose_name=_("Poem"),
-    )
+
+    @property
+    def poem(self):
+        return self.verse.poem
+
     verse = models.ForeignKey(
         GanjoorVerse,
         on_delete=models.CASCADE,
@@ -219,7 +234,7 @@ class GanjoorFavorite(models.Model):
         verbose_name_plural = _("Favorites")
         constraints = [
             models.UniqueConstraint(
-                fields=["user", "poem", "verse"], name="unique_user_poem_verse_fav"
+                fields=["user", "verse"], name="unique_user_verse_fav"
             )
         ]
 
