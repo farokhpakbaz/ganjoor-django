@@ -55,3 +55,31 @@ class CategoryValidationTests(CoreFixtureMixin, APITestCase):
 
         response = self.client.get("/api/categories/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_deep_tree_uses_bounded_queries(self):
+        from core.serializers import GanjoorCategoryListSerializer
+        from core.services import get_breadcrumbs
+
+        nodes = [
+            GanjoorCategory(
+                id=100 + i,
+                parent_id=99 + i if i else self.category.pk,
+                poet=self.poet,
+                title=str(i),
+            )
+            for i in range(1100)
+        ]
+        GanjoorCategory.objects.bulk_create(nodes)
+        self.poem.category = nodes[-1]
+        self.poem.save()
+        with self.assertNumQueries(2):
+            nodes[-1].clean()
+        with self.assertNumQueries(1):
+            trail = get_breadcrumbs(nodes[-1])
+        self.assertEqual(trail, [self.category, *nodes])
+        roots = GanjoorCategory.objects.filter(
+            pk__in=[self.category.pk, nodes[0].pk]
+        ).select_related("poet", "parent")
+        with self.assertNumQueries(2):
+            rows = GanjoorCategoryListSerializer(roots, many=True).data
+        self.assertEqual([row["poems_count"] for row in rows], [1, 1])

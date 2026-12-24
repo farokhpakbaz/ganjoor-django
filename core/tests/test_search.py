@@ -52,3 +52,15 @@ class ApiSearchTests(CoreFixtureMixin, APITestCase):
         with self.assertNumQueries(len(initial)):
             response = self.client.get(url, {"q": "verse"})
         self.assertEqual(response.data["count"], 6)
+
+    def test_persian_keys_preserve_display_text(self):
+        self.verse.text = "مِي‌رَوَم به كوي دوست"
+        self.verse.save()
+        self.poem.title = "حَافِظ شیرازی"
+        self.poem.save()
+        for query in ("می روم", "میروم", "کوی  دوست", "حافظ", "شيرازي"):
+            with self.subTest(query=query):
+                self.assertEqual(GanjoorPoem.objects.search(query).get(), self.poem)
+        self.assertFalse(GanjoorPoem.objects.search("ـَ‌").exists())
+        self.verse.refresh_from_db()
+        self.assertEqual(self.verse.text, "مِي‌رَوَم به كوي دوست")

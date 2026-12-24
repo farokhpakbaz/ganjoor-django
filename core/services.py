@@ -1,25 +1,39 @@
-from django.db import transaction
+from django.db import connection, transaction
 
-from .models import GanjoorCategory, GanjoorFavorite
+from .models import GanjoorFavorite
 
 
 def get_breadcrumbs(category):
     """Return a cycle-safe category breadcrumb trail."""
-    crumbs = []
-    current = category
-    visited = set()
+    if not category.parent_id:
+        return [category]
+    parents = category.ancestor_map()
+    parents.pop(category.pk, None)
+    crumbs = [category]
+    while (parent := parents.pop(crumbs[-1].parent_id, None)) is not None:
+        crumbs.append(parent)
+    return crumbs[::-1]
 
-    while current and current.pk not in visited:
-        visited.add(current.pk)
-        crumbs.insert(0, current)
-        try:
-            current = current.parent
-        except GanjoorCategory.DoesNotExist:
-            # Imported archives can contain a dangling legacy parent reference.
-            # Keep the valid trail instead of failing the entire reading page.
-            break
 
-    return crumbs
+def subtree_counts(ids):
+    """Count each reachable poem once per requested root, including cyclic archives."""
+    if not ids:
+        return {}
+    placeholders = ", ".join(["%s"] * len(ids))
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            WITH RECURSIVE tree(root, id) AS (
+                SELECT id, id FROM ganjoor_category WHERE id IN ({placeholders})
+                UNION
+                SELECT t.root, c.id FROM tree t JOIN ganjoor_category c ON c.parent_id = t.id
+            )
+            SELECT tree.root, COUNT(p.id) FROM tree
+            LEFT JOIN ganjoor_poem p ON p.category_id = tree.id GROUP BY tree.root
+        """,
+            ids,
+        )
+        return dict(cursor.fetchall())
 
 
 @transaction.atomic

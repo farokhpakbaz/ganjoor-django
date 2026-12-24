@@ -65,7 +65,11 @@ class GanjoorPoetViewSet(viewsets.ModelViewSet):
     def categories(self, request, pk=None):
         """Get all categories for a specific poet."""
         poet = self.get_object()
-        categories = poet.categories.filter(parent=None).order_by("title")
+        categories = (
+            poet.categories.filter(parent=None)
+            .select_related("poet", "parent")
+            .order_by("title")
+        )
         serializer = GanjoorCategoryListSerializer(
             categories, many=True, context={"request": request}
         )
@@ -143,7 +147,9 @@ class GanjoorCategoryViewSet(viewsets.ModelViewSet):
     def subcategories(self, request, pk=None):
         """Get all subcategories of a specific category."""
         category = self.get_object()
-        subcategories = category.children.all().order_by("title")
+        subcategories = category.children.select_related("poet", "parent").order_by(
+            "title"
+        )
         serializer = GanjoorCategoryListSerializer(
             subcategories, many=True, context={"request": request}
         )

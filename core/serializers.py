@@ -7,6 +7,7 @@ with proper field definitions, validation, and nested representations.
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -20,7 +21,7 @@ from .models import (
     GanjoorVerse,
     UserSetting,
 )
-from .services import get_breadcrumbs
+from .services import get_breadcrumbs, subtree_counts
 
 User = get_user_model()
 
@@ -106,6 +107,15 @@ class GanjoorPoetSerializer(serializers.ModelSerializer):
 # -------------------
 # Category Serializers
 # -------------------
+class CategoryListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        categories = list(data.all() if hasattr(data, "all") else data)
+        counts = subtree_counts([item.pk for item in categories])
+        for item in categories:
+            item.subtree_count = counts.get(item.pk, 0)
+        return super().to_representation(categories)
+
+
 class GanjoorCategoryListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for category list views."""
 
@@ -116,6 +126,7 @@ class GanjoorCategoryListSerializer(serializers.ModelSerializer):
     poems_count = serializers.SerializerMethodField()
 
     class Meta:
+        list_serializer_class = CategoryListSerializer
         model = GanjoorCategory
         fields = [
             "id",
@@ -130,19 +141,9 @@ class GanjoorCategoryListSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
     def get_poems_count(self, obj) -> int:
-        """Get total number of poems in this category and all subcategories."""
-        visited = set()
-
-        def count_poems(category):
-            if category.pk in visited:
-                return 0
-            visited.add(category.pk)
-            count = category.poems.count()
-            for child in category.children.all():
-                count += count_poems(child)
-            return count
-
-        return count_poems(obj)
+        if hasattr(obj, "subtree_count"):
+            return obj.subtree_count
+        return subtree_counts([obj.pk]).get(obj.pk, 0)
 
 
 class GanjoorCategorySerializer(serializers.ModelSerializer):
@@ -176,28 +177,20 @@ class GanjoorCategorySerializer(serializers.ModelSerializer):
 
     def get_children(self, obj) -> list[dict]:
         """Get child categories."""
-        children = obj.children.all()
+        children = obj.children.select_related("poet", "parent")
         return GanjoorCategoryListSerializer(children, many=True).data
 
     def get_poems(self, obj) -> list[dict]:
         """Get poems directly in this category."""
-        poems = obj.poems.select_related("category__poet").order_by("title")
+        poems = (
+            obj.poems.select_related("category__poet")
+            .annotate(verses_count=Count("verses"))
+            .order_by("title")
+        )
         return GanjoorPoemListSerializer(poems, many=True, context=self.context).data
 
     def get_poems_count(self, obj) -> int:
-        """Get total number of poems in this category and all subcategories."""
-        visited = set()
-
-        def count_poems(category):
-            if category.pk in visited:
-                return 0
-            visited.add(category.pk)
-            count = category.poems.count()
-            for child in category.children.all():
-                count += count_poems(child)
-            return count
-
-        return count_poems(obj)
+        return subtree_counts([obj.pk]).get(obj.pk, 0)
 
     def get_breadcrumbs(self, obj) -> list[dict]:
         """Get breadcrumb trail for this category."""

@@ -1,8 +1,9 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
+
+from .search import SearchKey, search_key
 
 
 # -------------------
@@ -77,6 +78,20 @@ class GanjoorCategory(models.Model):
     def __str__(self):
         return self.title
 
+    def ancestor_map(self):
+        # UNION deduplicates repeated ancestors in malformed legacy trees.
+        rows = GanjoorCategory.objects.raw(
+            """
+            WITH RECURSIVE ancestors AS (
+                SELECT * FROM ganjoor_category WHERE id = %s
+                UNION
+                SELECT c.* FROM ganjoor_category c JOIN ancestors a ON c.id = a.parent_id
+            ) SELECT * FROM ancestors
+        """,
+            [self.parent_id],
+        )
+        return {item.pk: item for item in rows}
+
     def clean(self):
         super().clean()
         if (
@@ -91,9 +106,9 @@ class GanjoorCategory(models.Model):
             return
         if self.pk and self.parent_id == self.pk:
             raise ValidationError({"parent": _("A category cannot be its own parent.")})
-        try:
-            parent = self.parent
-        except GanjoorCategory.DoesNotExist:
+        parents = self.ancestor_map()
+        parent = parents.get(self.parent_id)
+        if parent is None:
             raise ValidationError({"parent": _("Parent category does not exist.")})
         if parent.poet_id != self.poet_id:
             raise ValidationError(
@@ -104,15 +119,17 @@ class GanjoorCategory(models.Model):
                 }
             )
 
-        current = parent
-        visited = set()
-        while current:
-            if current.pk in visited or (self.pk and current.pk == self.pk):
+        current_id = self.parent_id
+        visited = {self.pk}
+        while current_id:
+            if current_id in visited:
                 raise ValidationError(
                     {"parent": _("Category relationships cannot form a cycle.")}
                 )
-            visited.add(current.pk)
-            current = current.parent
+            if current_id not in parents:
+                raise ValidationError({"parent": _("Parent category does not exist.")})
+            visited.add(current_id)
+            current_id = parents[current_id].parent_id
 
 
 # -------------------
@@ -123,12 +140,21 @@ class GanjoorPoemQuerySet(models.QuerySet):
         qs = self
         if poet_id is not None:
             qs = qs.filter(category__poet_id=poet_id)
-        # Keep the matching verses separate from the join used to count all verses.
-        matches = GanjoorVerse.objects.filter(
-            poem_id=OuterRef("pk"), text__icontains=query
+        key = search_key(query)
+        if not key:
+            return qs.none()
+        # Independent branches let PostgreSQL use both trigram indexes and
+        # keep the verse-count join independent of the matching verses.
+        titles = GanjoorPoem.objects.filter(search_text__contains=key).values_list("pk")
+        verses = (
+            GanjoorVerse.objects.filter(search_text__contains=key)
+            .order_by()
+            .values_list("poem_id")
         )
-        return qs.filter(Q(title__icontains=query) | Exists(matches)).order_by(
-            "title", "pk"
+        return (
+            qs.filter(pk__in=titles.union(verses))
+            .defer("search_text")
+            .order_by("title", "pk")
         )
 
 
@@ -146,6 +172,10 @@ class GanjoorPoem(models.Model):
     url = models.CharField(max_length=255, db_index=True, verbose_name=_("URL"))
 
     objects = GanjoorPoemQuerySet.as_manager()
+
+    search_text = models.GeneratedField(
+        expression=SearchKey("title"), output_field=models.TextField(), db_persist=True
+    )
 
     class Meta:
         db_table = "ganjoor_poem"
@@ -190,6 +220,10 @@ class GanjoorVerse(models.Model):
         verbose_name=_("Position"),
     )
     text = models.TextField(verbose_name=_("Text"))
+
+    search_text = models.GeneratedField(
+        expression=SearchKey("text"), output_field=models.TextField(), db_persist=True
+    )
 
     class Meta:
         db_table = "ganjoor_verse"

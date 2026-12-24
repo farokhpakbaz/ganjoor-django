@@ -102,3 +102,5 @@ The standalone Next.js client lives in [farokhpakbaz/ganjoor-frontend](https://g
 - Favorites store only user and verse. The API still accepts `poem` with `verse` and supports `?poem=`. Moving a verse moves its favorites with it. ORM queries should use `verse__poem` instead of `poem`. A toggle is not safe to retry blindly.
 
 **Deployment:** Back up the database and stop old application workers before running `python manage.py migrate`. Migration `0008_normalize_favorites` stops if a favorite references a different poem than its verse. Review the reported IDs and correct the intended relationships before retrying; the migration does not choose or delete records. Start the new workers only after migration succeeds. To roll back, stop workers and run `python manage.py migrate core 0007` with the new code before restoring the old release. The reverse migration reconstructs poem IDs from current verses.
+
+See [search benchmarks and deployment notes](doc/search-performance.md) before applying migrations 0009–0010.

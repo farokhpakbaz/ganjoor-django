@@ -1,4 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest import skipUnless
+
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import TransactionTestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -6,6 +12,7 @@ from core.models import (
     GanjoorFavorite,
     GanjoorPoem,
 )
+from core.services import toggle_favorite
 
 from .fixtures import CoreFixtureMixin
 
@@ -48,3 +55,25 @@ class FavoriteTests(CoreFixtureMixin, APITestCase):
         favorite = GanjoorFavorite.objects.create(user=self.user, verse=self.verse)
         response = self.client.patch(f"/api/favorites/{favorite.pk}/", {})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class ConcurrentFavoriteTests(CoreFixtureMixin, TransactionTestCase):
+    @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locks")
+    def test_simultaneous_toggles_preserve_parity(self):
+        self.create_poetry_fixture()
+        user = User.objects.create_user(username="concurrent-reader")
+        barrier = Barrier(4, timeout=10)
+
+        def toggle():
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SET lock_timeout = '5s'")
+                barrier.wait()
+                return toggle_favorite(user, self.verse) is not None
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            futures = [workers.submit(toggle) for _ in range(4)]
+            self.assertEqual(sum(f.result(timeout=15) for f in futures), 2)
+        self.assertFalse(GanjoorFavorite.objects.filter(user=user).exists())
